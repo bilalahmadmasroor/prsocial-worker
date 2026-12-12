@@ -3,12 +3,46 @@ name: Personal Worker
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 */6 * * *"
 
 jobs:
-  test:
+  api-test:
     runs-on: ubuntu-latest
     steps:
-      - name: Check worker
-        run: echo "Personal Worker is running!"
+      - name: Test PR.SOCIAL API
+        env:
+          PRSOCIAL_API_KEY: ${{ secrets.PRSOCIAL_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          import json
+          import urllib.request
+          import urllib.parse
+
+          token = os.environ["PRSOCIAL_API_KEY"]
+
+          url = "https://api.pr.social/api/v1/services"
+          query = urllib.parse.urlencode({"api_token": token})
+          request = urllib.request.Request(url + "?" + query)
+
+          try:
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  data = json.loads(response.read().decode())
+
+              if "error" in data:
+                  print("API Error:", data["error"])
+                  raise SystemExit(1)
+
+              services = data.get("services", [])
+              print("API connection successful!")
+              print("Services found:", len(services))
+
+              for service in services[:10]:
+                  print(
+                      service.get("service_id"),
+                      service.get("name")
+                  )
+
+          except Exception as error:
+              print("API test failed:", str(error))
+              raise SystemExit(1)
+          PY
