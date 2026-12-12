@@ -1,0 +1,14 @@
+
+name: Personal Worker
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check worker
+        run: echo "Personal Worker is running!"
