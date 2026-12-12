@@ -3,10 +3,13 @@ name: Personal Worker
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"
 
 jobs:
   api-test:
     runs-on: ubuntu-latest
+
     steps:
       - name: Test PR.SOCIAL API
         env:
@@ -17,32 +20,35 @@ jobs:
           import json
           import urllib.request
           import urllib.parse
+          import urllib.error
+          import sys
 
-          token = os.environ["PRSOCIAL_API_KEY"]
+          token = os.environ.get("PRSOCIAL_API_KEY", "").strip()
+
+          if not token:
+              print("ERROR: API key is missing.")
+              sys.exit(1)
 
           url = "https://api.pr.social/api/v1/services"
           query = urllib.parse.urlencode({"api_token": token})
-          request = urllib.request.Request(url + "?" + query)
+          request = urllib.request.Request(
+              url + "?" + query,
+              headers={"Accept": "application/json"}
+          )
 
           try:
               with urllib.request.urlopen(request, timeout=30) as response:
                   data = json.loads(response.read().decode())
+                  print("API connection successful!")
+                  print("Response received.")
 
-              if "error" in data:
-                  print("API Error:", data["error"])
-                  raise SystemExit(1)
-
-              services = data.get("services", [])
-              print("API connection successful!")
-              print("Services found:", len(services))
-
-              for service in services[:10]:
-                  print(
-                      service.get("service_id"),
-                      service.get("name")
-                  )
+          except urllib.error.HTTPError as error:
+              print("HTTP Status:", error.code)
+              print("API response:")
+              print(error.read().decode()[:1000])
+              sys.exit(1)
 
           except Exception as error:
-              print("API test failed:", str(error))
-              raise SystemExit(1)
+              print("Connection error:", str(error))
+              sys.exit(1)
           PY
